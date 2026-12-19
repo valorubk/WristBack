@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">腕返</string>
+    <string name="accessibility_description">在亮屏时识别向外向内翻腕或快速晃动手腕，支持单晃和双晃，按绑定执行返回上一级或回到主页。仅用窗口所属应用的包名判断是否暂停，不读取屏幕文字，不联网。</string>
+    <string name="excluded_count">勾选后暂停手势 · %1$d 个</string>
+    <string name="turn_name">向外向内翻腕</string>
+    <string name="shake_name">快速晃动手腕</string>
+    <string name="confirmed_count">已确认 %1$d / 2</string>
+    <string name="log_summary">共 %1$d 条 · 已反馈 %2$d 条</string>
+    <style name="WatchTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">#050708</item>
+        <item name="android:colorAccent">#74F3C0</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>
