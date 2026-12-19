@@ -2,6 +2,8 @@
 
 在国行小米 Watch 6 eSIM 版上，用手腕动作返回上一级或回到主页。腕返在手表上独立运行，无需手机应用或持续连接电脑。
 
+[需求与版本沿革](openspec/README.md) · [现行规范](openspec/specs/) · [迭代归档](openspec/changes/archive/) · [本地开发](#本地开发)
+
 ## 翻腕保亮（实验功能）
 
 保留系统「抬腕亮屏」时，向外翻腕有时会让手表提前息屏。当前固件没有找到可单独设置的全局落腕延时。腕返可以在判断到翻腕起手时，短暂保持已点亮的屏幕，给手腕留出回正的时间。
@@ -143,6 +145,8 @@ python3 tools/inspect_motion.py "上一步输出的本地副本目录" --detail
 - 翻腕和晃腕动作是否舒适、灵敏度是否合适、误触、续航、重启后服务能否持续运行仍需佩戴确认。
 
 ## 本地开发
+
+项目采用 [OpenSpec 工作流](openspec/README.md#以后怎样迭代) 管理需求。安装 OpenSpec CLI 后，运行 `./tools/check.sh` 可一并检查现行规范、变更归档和 Android 工程。单独构建 Android 应用可直接使用下方 Gradle 命令。
 
 使用 JDK 21、Android SDK 36、Java 17 和工程附带的 Gradle Wrapper。应用包名为 `dev.round.wristback`。调试包位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
