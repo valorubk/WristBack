@@ -19,6 +19,10 @@
 
 [单元测试目录](../app/src/test/java/dev/round/wristback/)中的测试覆盖部分规则。表内的验证方式也包含后续需要收集的证据。规范中的场景描述验收条件，不能直接当成测试通过记录。
 
+## 公开发布
+
+参见[正式包分发规范](specs/release-distribution/spec.md)和[安装与授权指南](../docs/INSTALL.md)。安装包作为 GitHub Release 附件分发，签名私钥、原始诊断副本和本机设置不进入仓库。
+
 ## 版本沿革
 
 | 版本 | 当时的使用问题与决策 | 回填归档 |
