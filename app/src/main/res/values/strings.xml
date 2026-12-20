@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">腕返</string>
-    <string name="accessibility_description">在亮屏时识别向外向内翻腕或快速晃动手腕，支持单晃和双晃，按绑定执行返回上一级或回到主页。仅用窗口所属应用的包名判断是否暂停，不读取屏幕文字，不联网。</string>
+    <string name="accessibility_description">在亮屏时识别向外向内翻腕或快速晃动手腕，支持单晃和双晃，按绑定执行返回上一级或回到主页。仅用窗口所属应用的包名判断是否暂停，不读取屏幕文字。服务离线工作，应用仅在表端配对时使用本机网络。</string>
     <string name="excluded_count">勾选后暂停手势 · %1$d 个</string>
     <string name="turn_name">向外向内翻腕</string>
     <string name="shake_name">快速晃动手腕</string>

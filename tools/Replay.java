@@ -88,8 +88,8 @@ public final class Replay {
         for(File file:files) {
             try(BufferedReader in=Files.newBufferedReader(file.toPath())){
                 String[] h=in.readLine().split(",");
-                if(h.length<2 || !Set.of("1.1","1.2","1.3","1.4","1.5").contains(h[1]) ||
-                        h.length!=(Set.of("1.4","1.5").contains(h[1])?18:17))throw new IOException("unsupported version");
+                if(h.length<2 || !Set.of("1.1","1.2","1.3","1.4","1.5","1.6").contains(h[1]) ||
+                        h.length!=(Set.of("1.4","1.5","1.6").contains(h[1])?18:17))throw new IOException("unsupported version");
                 String name=(h[2].equals("GLOBAL")?"日常":"手势确认")+" / "+
                         (h.length==18?h[16]:h[1].equals("1.3")?"CLASSIC":"旧版");
                 groups.computeIfAbsent(name,key->new Group()).analyze(file.toPath());

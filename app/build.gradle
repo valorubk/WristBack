@@ -5,12 +5,24 @@ plugins {
 android {
     namespace = 'dev.round.wristback'
     compileSdk = 36
+    buildFeatures {
+        buildConfig = true
+    }
     defaultConfig {
         applicationId = 'dev.round.wristback'
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = '1.5'
+        versionCode = 7
+        versionName = '1.6'
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'pairing.pro'
+        }
+    }
+    packaging {
+        resources.excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -19,5 +31,8 @@ android {
 }
 
 dependencies {
+    implementation 'com.github.MuntashirAkon:libadb-android:3.1.1'
+    implementation 'org.conscrypt:conscrypt-android:2.5.3'
+    implementation 'org.bouncycastle:bcpkix-jdk15to18:1.81'
     testImplementation 'junit:junit:4.13.2'
 }

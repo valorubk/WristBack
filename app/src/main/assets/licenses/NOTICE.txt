@@ -1,0 +1,26 @@
+腕返 WristBack 1.6
+
+The following libraries support optional, user-confirmed on-watch pairing.
+The application does not change their upstream licensing terms.
+
+LibADB Android 3.1.1
+Copyright 2021 Muntashir Al-Islam
+Apache License 2.0 (Apache-2.0.txt)
+https://github.com/MuntashirAkon/libadb-android/tree/3.1.1
+
+SPAKE2-Java / spake2-android 2.2.1
+Copyright 2021 Muntashir Al-Islam
+GNU Lesser General Public License v3.0 (LGPL-3.0.txt and GPL-3.0.txt)
+Unmodified library source and build instructions:
+https://github.com/MuntashirAkon/spake2-java/tree/2.2.1
+Relinking: replace the matching Gradle dependency, rebuild and sign your own copy.
+Reverse engineering for debugging such library modifications is permitted.
+Includes work derived from EdDSA-Java (CC0).
+
+Conscrypt Android 2.5.3
+Apache License 2.0 (Apache-2.0.txt, Conscrypt-NOTICE.txt, BoringSSL-LICENSE.txt)
+https://github.com/google/conscrypt/tree/2.5.3
+
+Bouncy Castle Java 1.81
+bcprov, bcpkix, bcutil (BouncyCastle-LICENSE.txt)
+https://github.com/bcgit/bc-java/tree/r1rv81

@@ -32,7 +32,7 @@ final class Journal {
     }
     void state(String event){
         if(!enabled())return;
-        String row=System.currentTimeMillis()+",1.5,"+event;
+        String row=System.currentTimeMillis()+","+BuildConfig.VERSION_NAME+","+event;
         write(()->files.state(row),null);
     }
     void save(GestureTrace.Snapshot snap,String result){

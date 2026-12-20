@@ -5,6 +5,12 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Optional, user-enabled, only for foreground detection on Android 15. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
+    <!-- Per-session loopback sockets for optional on-watch wireless pairing. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Suppress implicit legacy permissions introduced by the ADB library manifest. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove"/>
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN"/>
@@ -12,7 +18,7 @@
         </intent>
     </queries>
     <application android:label="@string/app_name" android:icon="@drawable/ic_watch"
-        android:theme="@style/WatchTheme" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/backup_rules" android:supportsRtl="true">
+        android:theme="@style/WatchTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/backup_rules" android:supportsRtl="true">
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true"/>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:taskAffinity="dev.round.wristback">
             <intent-filter>
@@ -20,6 +26,8 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".PairActivity" android:exported="false"
+            android:process=":pairing" android:taskAffinity="dev.round.wristback"/>
         <service android:name=".WristService" android:label="@string/app_name"
             android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

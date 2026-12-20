@@ -65,7 +65,7 @@ def summarize(folder):
             continue
         with path.open() as f:
             for row in csv.reader(f):
-                if len(row)<4 or row[1] not in ("1.1","1.2","1.3","1.4","1.5"):continue
+                if len(row)<4 or row[1] not in ("1.1","1.2","1.3","1.4","1.5","1.6"):continue
                 if row[2]=="START" and row[-1]=="REUSE":counts["reuse"]+=1
                 if row[2]=="GATE":gates[row[3]]+=1
                 if row[2]=="HOLD":holds[row[3]]+=1

@@ -68,6 +68,7 @@ public class LogFilesTest {
         assertFalse(trace.due(20549));assertTrue(trace.due(20550));
         var r=trace.capture(20550,30000,"NONE","WINDOW");
         assertNotNull(r);
+        assertEquals(BuildConfig.VERSION_NAME,r.header.split(",")[1]);
         assertEquals("PRACTICE",r.header.split(",")[2]);
         assertTrue(r.dt.length<=GestureTrace.N);
         assertTrue(r.dt[0]>=-3500);

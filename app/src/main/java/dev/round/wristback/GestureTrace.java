@@ -68,7 +68,7 @@ final class GestureTrace {
                 wrongDirection?"DIRECTION":"MOTION";
         s.id=wall+"_"+Long.toUnsignedString(System.nanoTime())+".csv";
         s.profile=profile.name();
-        s.header=wall+",1.5,"+mode+","+level+","+sign+","+action+","+end+","+state+","+
+        s.header=wall+","+BuildConfig.VERSION_NAME+","+mode+","+level+","+sign+","+action+","+end+","+state+","+
                 count+","+Math.round(peakRoll*100)+","+Math.round(peakAccel*100)+","+
                 mostTurn+","+mostShake+","+warm+","+stale;
         lastSave=t;
