@@ -22,7 +22,7 @@ final class Face {
     static final int MINT = 0xff7af4c4, BLUE = 0xff99c4ff, WHITE = 0xfff6f8fa,
             DIM = 0xffa4afb7, ROW = 0xff191e22, AMBER = 0xffffce82;
     static final int BACK=1, HOME=2, EXCLUDE=3, TEST=4, TUNE=5, HAPTIC=6, POWER=7, SERVICE=8,
-            CHECK=9, ARROW=10, SWITCH=11, LEFT=12, HISTORY=13, TURN_ICON=14, SHAKE_ICON=15, DOUBLE_ICON=16, MODE_ICON=17, LIGHT_ICON=18;
+            CHECK=9, ARROW=10, SWITCH=11, LEFT=12, HISTORY=13, TURN_ICON=14, SHAKE_ICON=15, DOUBLE_ICON=16, MODE_ICON=17, LIGHT_ICON=18, CARDS=19;
     final Context context;
     final ScrollView scroll;
     final LinearLayout list;
@@ -103,7 +103,7 @@ final class Face {
     void title(boolean connected,boolean paused,Runnable onTap) {
         LinearLayout h=box(false);
         h.addView(text("腕返",19,WHITE,true),-2,-2);
-        TextView state=text(!connected?"  ● 未授权":paused?"  ● 已暂停":"  ● 已开启",
+        TextView state=text(!connected?"  ● 未连接":paused?"  ● 已暂停":"  ● 已开启",
                 11.5f,!connected||paused?AMBER:MINT,true);
         h.addView(state,-2,-2);put(h,165,42,0);
         h.setOnClickListener(v->onTap.run());
@@ -207,6 +207,10 @@ final class Face {
                 case TUNE:
                     drawPath(c,3,7,7,7);drawPath(c,13,7,21,7);c.drawCircle(10,7,3,paint);
                     drawPath(c,3,17,12,17);drawPath(c,18,17,21,17);c.drawCircle(15,17,3,paint);break;
+                case CARDS:
+                    c.drawRoundRect(3,6,17,21,3,3,paint);
+                    drawPath(c,7,3,18,3,21,6,21,16);
+                    drawPath(c,7,11,13,11);drawPath(c,7,15,11,15);break;
                 case HISTORY:
                     c.drawArc(3,3,21,21,-121,314,false,paint);
                     drawPath(c,2,4,2,10,8,10);drawPath(c,12,7,12,12,16,14);break;

@@ -1,6 +1,6 @@
-腕返 WristBack 1.6
+腕返 WristBack 1.7
 
-The following libraries support optional, user-confirmed on-watch pairing.
+The following libraries support optional, user-confirmed on-watch pairing and reconnection.
 The application does not change their upstream licensing terms.
 
 LibADB Android 3.1.1

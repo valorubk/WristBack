@@ -1,46 +1,92 @@
 package dev.round.wristback;
 
+import android.content.Context;
 import android.os.Build;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
-import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
-
-import java.math.BigInteger;
-import java.security.KeyPairGenerator;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
-import java.util.Date;
 import java.util.concurrent.TimeUnit;
-import javax.security.auth.x500.X500Principal;
+
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
 
 import io.github.muntashirakon.adb.AbsAdbConnectionManager;
 
-/** One process per consent. No disk key, command interface, remote hosts or automatic retries. */
+/** One disposable TLS client per consent. No command interface, remote hosts or automatic retries. */
 final class PairSession implements AutoCloseable {
     static final String LOOPBACK = "127.0.0.1";
+    private static final String STORE = "AndroidKeyStore";
+    private static final String ALIAS = "wristback.adb.wrap.v1";
     private final Manager client;
+    private final boolean restored;
+    private boolean paired;
 
     PairSession() throws Exception {
-        var generator = KeyPairGenerator.getInstance("RSA");
-        generator.initialize(2048);
-        var key = generator.generateKeyPair();
-        var id = new X500Principal("CN=WristBack-Setup");
-        long now = System.currentTimeMillis();
-        var builder = new JcaX509v3CertificateBuilder(id, BigInteger.valueOf(now),
-                new Date(now - 60_000), new Date(now + 3_600_000), id, key.getPublic());
-        var signature = new JcaContentSignerBuilder("SHA256withRSA").build(key.getPrivate());
-        Certificate cert = new JcaX509CertificateConverter().getCertificate(builder.build(signature));
-        client = new Manager(key.getPrivate(), cert);
+        this(PairIdentity.create(), false);
+    }
+
+    private PairSession(PairIdentity identity, boolean restored) {
+        client = new Manager(identity);
+        this.restored = restored;
+    }
+
+    /** A UI hint only. The file can be unreadable or the watch may have revoked trust. */
+    static boolean hasIdentity(Context context) {
+        return PairIdentity.exists(context.getNoBackupFilesDir());
+    }
+
+    private static KeyStore keyStore() throws Exception {
+        KeyStore store = KeyStore.getInstance(STORE);
+        store.load(null);
+        return store;
+    }
+
+    private static SecretKey wrappingKey(boolean create) throws Exception {
+        KeyStore store = keyStore();
+        SecretKey key = (SecretKey) store.getKey(ALIAS, null);
+        if (key != null) return key;
+        if (!create || store.containsAlias(ALIAS)) throw new KeyStoreException();
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, STORE);
+        generator.init(new KeyGenParameterSpec.Builder(ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setKeySize(256)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build());
+        return generator.generateKey();
+    }
+
+    static PairSession restore(Context context) throws Exception {
+        return new PairSession(PairIdentity.load(context.getNoBackupFilesDir(), wrappingKey(false)), true);
+    }
+
+    static void forget(Context context) throws Exception {
+        try {
+            keyStore().deleteEntry(ALIAS);
+        } finally {
+            PairIdentity.delete(context.getNoBackupFilesDir());
+        }
     }
 
     boolean pair(int port, String code) throws Exception {
-        if (port < 1024 || port > 65535 || !code.matches("[0-9]{6}")) return false;
-        return client.pair(LOOPBACK, port, code);
+        if (restored || paired || port < 1024 || port > 65535 || !code.matches("[0-9]{6}")) return false;
+        paired = client.pair(LOOPBACK, port, code);
+        return paired;
+    }
+
+    /** Save only a successful new pairing, independent of the subsequent connection or service state. */
+    void remember(Context context) throws Exception {
+        if (!paired) throw new IllegalStateException();
+        client.identity.save(context.getNoBackupFilesDir(), wrappingKey(true));
     }
 
     boolean connect(int port) throws Exception {
-        return port >= 1024 && port <= 65535 && client.connect(LOOPBACK, port) && client.isConnected();
+        return (restored || paired) && port >= 1024 && port <= 65535
+                && client.connect(LOOPBACK, port) && client.isConnected();
     }
 
     /** Call once after a separate, explicit user confirmation. */
@@ -66,18 +112,16 @@ final class PairSession implements AutoCloseable {
     }
 
     private static final class Manager extends AbsAdbConnectionManager {
-        private final PrivateKey key;
-        private final Certificate cert;
-        Manager(PrivateKey key, Certificate cert) {
-            this.key = key;
-            this.cert = cert;
+        private final PairIdentity identity;
+        Manager(PairIdentity identity) {
+            this.identity = identity;
             setApi(Build.VERSION.SDK_INT);
             setHostAddress(LOOPBACK);
             setTimeout(7, TimeUnit.SECONDS);
             setThrowOnUnauthorised(true);
         }
-        @Override protected PrivateKey getPrivateKey() { return key; }
-        @Override protected Certificate getCertificate() { return cert; }
-        @Override protected String getDeviceName() { return "WristBack-Setup"; }
+        @Override protected PrivateKey getPrivateKey() { return identity.privateKey; }
+        @Override protected Certificate getCertificate() { return identity.certificate; }
+        @Override protected String getDeviceName() { return PairIdentity.NAME; }
     }
 }

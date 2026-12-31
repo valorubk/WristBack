@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 final class Options {
+    static final String HIDE_RECENTS = "hideRecents";
     static final String WMP = "dev.round.taptempo";
     static final String TURN_HOLD = "turnHoldMillis";
     static final String TURN = "turn", SHAKE = "shake", FEEDBACK = "buzz", PAUSE = "pause",
@@ -18,6 +19,8 @@ final class Options {
     Options(Context c) {
         prefs = c.getSharedPreferences("wrist", Context.MODE_PRIVATE);
     }
+    boolean hideRecents() { return prefs.getBoolean(HIDE_RECENTS, RecentsPolicy.DEFAULT_HIDDEN); }
+    void hideRecents(boolean value) { prefs.edit().putBoolean(HIDE_RECENTS, value).apply(); }
     boolean on(String key) { return prefs.getBoolean(key, !PAUSE.equals(key)); }
     void toggle(String key) { prefs.edit().putBoolean(key, !on(key)).apply(); }
     int level() { return prefs.getInt(LEVEL, 1); }
