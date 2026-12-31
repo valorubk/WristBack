@@ -220,6 +220,8 @@ python3 tools/inspect_motion.py "上一步输出的本地副本目录" --detail
 
 项目采用 [OpenSpec 工作流](openspec/README.md#以后怎样迭代) 管理需求。安装 OpenSpec CLI 后，运行 `./tools/check.sh` 可一并检查现行规范、变更归档和 Android 工程。单独构建 Android 应用可直接使用下方 Gradle 命令。
 
+向 `main` 提交 PR 或将改动合入 `main` 时，[GitHub Actions](.github/workflows/verify.yml) 运行 `WristBack verification`。在本地可用 `./tools/check.sh --no-daemon --console=plain :app:assembleRelease` 复现。检查涵盖 OpenSpec 现行规范及归档、调试版和个人版的单测与 Lint，以及调试版、个人版和普通发布版的 APK 构建。检查不使用个人签名密钥，不分发安装包，也不替代真表验收。
+
 使用 JDK 21、Android SDK 36、Java 17 和工程附带的 Gradle Wrapper。应用包名为 `dev.round.wristback`。调试包位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
 配对功能使用 LibADB Android、SPAKE2、Conscrypt 和 Bouncy Castle。JitPack 仅用于前两项依赖。首次构建需要下载依赖。参阅[第三方组件说明和许可证](app/src/main/assets/licenses/NOTICE.txt)，同样的文件随 APK 一起分发。
@@ -228,7 +230,7 @@ python3 tools/inspect_motion.py "上一步输出的本地副本目录" --detail
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-个人版仅供本人在本地构建。运行 `./gradlew :app:assemblePersonal` 生成 `app/build/outputs/apk/personal/app-personal-unsigned.apk`。此包不可直接安装，需在 Gradle 外部用自己的密钥签名并校验。详见[个人版构建、授权和撤销](docs/INSTALL.md#个人版离线恢复)。调试和正式构建均不声明写入安全设置的权限。
+个人版仅供本人在本地签名安装。运行 `./gradlew :app:assemblePersonal` 生成 `app/build/outputs/apk/personal/app-personal-unsigned.apk`。此包不可直接安装，需在 Gradle 外部用自己的密钥签名并校验。详见[个人版构建、授权和撤销](docs/INSTALL.md#个人版离线恢复)。调试和正式构建均不声明写入安全设置的权限。
 
 - `MotionDetector` 用陀螺仪绕表面横轴的转角和反向运动识别翻腕，用滤除重力后的往复加速度识别晃腕。双晃模式在一次完整往复后寻找第二次往复。运动方向、门限和冷却时间仍需实际佩戴验证。
 - `WristService` 只在允许识别时订阅传感器。检测到动作后再次判断当前应用和系统状态，再按该手势当前的绑定调用 Android 全局返回或主页操作。
