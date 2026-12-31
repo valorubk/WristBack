@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Optional, user-enabled, only for foreground detection on Android 15. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
-    <!-- Per-session loopback sockets for optional on-watch wireless pairing. -->
+    <!-- Per-session loopback sockets for optional on-watch pairing and reconnection. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Suppress implicit legacy permissions introduced by the ADB library manifest. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>

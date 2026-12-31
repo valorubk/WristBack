@@ -103,7 +103,7 @@ final class Face {
     void title(boolean connected,boolean paused,Runnable onTap) {
         LinearLayout h=box(false);
         h.addView(text("腕返",19,WHITE,true),-2,-2);
-        TextView state=text(!connected?"  ● 未授权":paused?"  ● 已暂停":"  ● 已开启",
+        TextView state=text(!connected?"  ● 未连接":paused?"  ● 已暂停":"  ● 已开启",
                 11.5f,!connected||paused?AMBER:MINT,true);
         h.addView(state,-2,-2);put(h,165,42,0);
         h.setOnClickListener(v->onTap.run());

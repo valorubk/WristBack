@@ -35,7 +35,7 @@ public final class MainActivity extends Activity {
     private Face face;
     private Options options;
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
-    private boolean resumed, connected, setupListed;
+    private boolean resumed, connected, setupListed, setupPending;
     private static final int PAIR_REQUEST = 16;
     private int mainY;
     private MotionInput practice;
@@ -252,8 +252,14 @@ public final class MainActivity extends Activity {
         boolean paused=options.paused();
         face.title(connected,paused,()->show(Page.ACCESS));
         if (!connected) {
-            face.button("开启无障碍服务",true,()->show(Page.ACCESS));
-            if (Build.VERSION.SDK_INT >= 30) face.button("输入六位配对码",false,this::enterCode);
+            if (Build.VERSION.SDK_INT >= 30 && PairSession.hasIdentity(this)) {
+                reconnectButton();
+                face.button("无障碍设置",false,()->show(Page.ACCESS));
+            } else {
+                face.button("开启无障碍服务",true,()->show(Page.ACCESS));
+                if (Build.VERSION.SDK_INT >= 30)
+                    face.button("输入六位配对码",false,()->setup(PairActivity.PAIR));
+            }
         }
         else if(options.on(Options.PAUSE)) face.button("恢复手势",true,()->{
             options.toggle(Options.PAUSE);show(Page.MAIN);
@@ -275,20 +281,29 @@ public final class MainActivity extends Activity {
         face.note("腕返  "+BuildConfig.VERSION_NAME+"   ·   仅亮屏识别");
     }
 
+    private void reconnectButton() {
+        face.button("免码恢复无障碍",true,()->setup(PairActivity.RECONNECT))
+                .setFilterTouchesWhenObscured(true);
+    }
+
     @SuppressWarnings("deprecation")
-    private void enterCode() {
-        if (WristService.current != null || Build.VERSION.SDK_INT < 30) {
+    private void setup(String action) {
+        if (!resumed || setupPending) return;
+        if (Build.VERSION.SDK_INT < 30 ||
+                (WristService.current != null && !PairActivity.FORGET.equals(action))) {
             show(Page.ACCESS);
             return;
         }
+        setupPending=true;
         setupListed=false;
-        startActivityForResult(new Intent(this,PairActivity.class),PAIR_REQUEST);
+        startActivityForResult(new Intent(this,PairActivity.class).setAction(action),PAIR_REQUEST);
     }
 
     @SuppressWarnings("deprecation")
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if (request==PAIR_REQUEST) {
+            setupPending=false;
             setupListed = result==RESULT_OK;
             show(Page.ACCESS);
         }
@@ -304,27 +319,38 @@ public final class MainActivity extends Activity {
     private void access(){
         face.header("无障碍服务",this::back);
         boolean supported=Build.VERSION.SDK_INT>=30;
+        boolean saved=supported && PairSession.hasIdentity(this);
         if (!connected) {
             if (setupListed) face.note("已加入服务名单，等待系统连接。若一直未连接，请检查系统限制。");
             if (supported) {
-                face.button("输入六位配对码",true,this::enterCode);
-                face.note("在开发者选项中打开「无线调试」，选择「与新设备配对」。");
+                if (saved) {
+                    reconnectButton();
+                    face.note("开启无线调试后点上方按钮。腕返会自动连接本机，尝试启用服务，无需再取码。");
+                } else {
+                    face.button("输入六位配对码",true,()->setup(PairActivity.PAIR));
+                    face.note("打开「无线调试 → 与新设备配对」。记下六位码，用表冠回应用列表，再打开腕返输入。");
+                    face.note("旧版 WristBack-Setup 无法复用，升级后需再配对一次。");
+                }
                 face.button("打开开发者选项",false,()->settings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
-                face.note("记下六位码，不点取消。用表冠回应用列表，再打开腕返输入。弹窗提前关闭时可用电脑授权。");
-                face.note("仅在可信网络使用。配对完成请移除 WristBack-Setup 并关闭无线调试。");
             }
             face.button("打开系统设置",!supported,()->settings(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            face.note("若系统提供无障碍菜单，可直接选择「腕返」启用。也可用已配对的电脑启用。");
+            face.note("没有 WLAN 时，若系统有无障碍菜单，可直接启用腕返。电脑授权需有可用的调试连接。");
+            if (saved) {
+                face.note("若系统已移除 WristBack，请获取新的六位码。");
+                face.button("重新配对",false,()->setup(PairActivity.PAIR));
+            }
         } else {
-            face.note(supported ? "服务已连接，无需重复配对。回到其他应用后手势生效。"
-                    : "服务已连接。回到其他应用后，手势才会生效。");
+            face.note("服务已连接，无需重复配对。回到其他应用后手势生效。");
             face.button("返回设置",true,this::back);
-            if (supported) face.note("若使用过配对码，请移除 WristBack-Setup 配对并关闭无线调试。");
+        }
+        if (saved) {
+            face.note("仅在可信 WLAN 上使用。用完请关闭无线调试，保留 WristBack 配对即可免码恢复。");
+            face.button("忘记本机配对",false,()->setup(PairActivity.FORGET));
         }
         face.note("仅用前台应用包名判断是否暂停，不读取屏幕文字。动作在手表本地处理。");
         if(connected){
             setupListed=false;
-            face.note("临时停用请用「暂停手势」。关闭无障碍服务后需要重新授权。");
+            face.note("临时停用请用「暂停手势」。关闭服务后需手动恢复。");
             TextView disable=face.button("关闭无障碍服务",false,()->{});
             disable.setOnClickListener(v->{
                 disable.setText("再点一次确认关闭");

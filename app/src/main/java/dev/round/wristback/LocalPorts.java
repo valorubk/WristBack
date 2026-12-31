@@ -40,8 +40,8 @@ final class LocalPorts implements AutoCloseable {
         } catch (Exception ignored) { return false; }
     }
 
-    void start(int duration) {
-        search(PAIR, 0);
+    void start(int duration, boolean includePairing) {
+        if (includePairing) search(PAIR, 0);
         search(CONNECT, 1);
         main.postDelayed(this::close, duration);
     }
