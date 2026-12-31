@@ -8,4 +8,5 @@ if ! command -v openspec >/dev/null 2>&1; then
 fi
 openspec validate --all --strict --no-interactive
 openspec validate --archived --strict --no-interactive
-./gradlew "$@" :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false "$@" :app:testDebugUnitTest :app:lintDebug :app:assembleDebug \
+    :app:testPersonalUnitTest :app:lintPersonal :app:assemblePersonal

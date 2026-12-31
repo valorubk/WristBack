@@ -78,6 +78,7 @@ public final class WristService extends AccessibilityService
         options.prefs.registerOnSharedPreferenceChangeListener(this);
         registered = true;
         current = this;
+        ServiceRecovery.bound(this);
         refresh(true);
     }
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -177,6 +178,6 @@ public final class WristService extends AccessibilityService
         if (current == this) current = null;
         foreground = null; gate = null;
     }
-    @Override public boolean onUnbind(Intent intent) { detach(); return super.onUnbind(intent); }
+    @Override public boolean onUnbind(Intent intent) { ServiceRecovery.unbound(this); detach(); return super.onUnbind(intent); }
     @Override public void onDestroy() { detach(); super.onDestroy(); }
 }

@@ -12,13 +12,19 @@ android {
         applicationId = 'dev.round.wristback'
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = '1.7'
+        versionCode = 11
+        versionName = '1.8-rc3'
     }
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'pairing.pro'
+        }
+        personal {
+            // Local sideload only. Sign with the existing installation's key outside Gradle.
+            initWith release
+            debuggable false
+            matchingFallbacks = ['release']
         }
     }
     packaging {

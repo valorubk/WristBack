@@ -26,7 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
-    private enum Page { MAIN, LIST, MODE, HOLD, BIND, CONFIRM, TRIAL, TUNE, ACCESS, LOGS, DETAIL }
+    private enum Page { MAIN, LIST, MODE, HOLD, BIND, CONFIRM, TRIAL, TUNE, ACCESS, DIAGNOSIS, CONSENT, OFFLINE, LOGS, DETAIL }
     private static final String[] LEVELS = {"稳健", "标准", "灵敏"};
     private Page page = Page.MAIN;
     private LogFiles.Item selectedLog;
@@ -34,6 +34,16 @@ public final class MainActivity extends Activity {
     private Journal journal;
     private Face face;
     private Options options;
+    private ServiceRecovery recovery;
+    private String notice;
+    private boolean leavingTask, openingSettings;
+    private final android.os.Handler recoveryHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable checkOpen = () -> {
+        if (!this.resumed || this.setupPending || !hasWindowFocus() || page != Page.MAIN) return;
+        recovery.opened();
+        if (recovery.waiting() || !this.connected) show(Page.MAIN);
+    };
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
     private boolean resumed, connected, setupListed, setupPending;
     private static final int PAIR_REQUEST = 16;
@@ -44,6 +54,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         options = new Options(this);
+        recovery = new ServiceRecovery(this, options);
         journal = new Journal(this);
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -64,33 +75,75 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        leavingTask = openingSettings = false;
         resumed=true; WristService.ownWindow(true);
+        recovery.resume();
+        if (page == Page.CONSENT || page == Page.OFFLINE) show(Page.ACCESS);
+        if (hasWindowFocus() && page == Page.MAIN) scheduleCheck();
         if (page == Page.TRIAL) beginPractice();
-        if (page == Page.ACCESS || page == Page.MAIN) {
-            if (connected != (WristService.current != null)) show(page);
+        if (showsStatus()) {
+            show(page);
             status.run();
         }
     }
+    private boolean showsStatus() {
+        return page == Page.MAIN || page == Page.ACCESS || page == Page.DIAGNOSIS;
+    }
+    private void scheduleCheck() {
+        recoveryHandler.removeCallbacks(checkOpen);
+        recoveryHandler.postDelayed(checkOpen, 350);
+    }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && resumed && page == Page.MAIN) scheduleCheck();
+        else recoveryHandler.removeCallbacks(checkOpen);
+    }
+    @Override public void dump(String prefix, java.io.FileDescriptor fd,
+                               java.io.PrintWriter out, String[] args) {
+        super.dump(prefix, fd, out, args);
+        if (recovery != null) out.println("WristBackRecovery " + recovery.report() + " screen=" + page);
+    }
     private final Runnable status=new Runnable(){
         @Override public void run(){
-            if(!resumed || (page!=Page.MAIN && page!=Page.ACCESS))return;
-            if(connected!=(WristService.current!=null)) show(page);
+            if(!resumed || !showsStatus())return;
+            if(recovery.tick() || connected!=(WristService.current!=null)) show(page);
             face.scroll.removeCallbacks(this);
-            face.scroll.postDelayed(this,1200);
+            face.scroll.postDelayed(this,recovery.waiting()?200:1200);
         }
     };
     @Override protected void onPause() {
         resumed=false;
+        recoveryHandler.removeCallbacks(checkOpen);
+        recovery.pause();
         endPractice();
         face.scroll.removeCallbacks(status);
         WristService.ownWindow(false);
         super.onPause();
     }
+    @Override protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        leavingTask = true;
+    }
+    @Override protected void onStop() {
+        super.onStop();
+        // Some watch launchers show tasks even with excludeFromRecents. Only close our
+        // own UI on an explicit departure. Never tear down a settings or pairing flow.
+        if (leavingTask && isTaskRoot() && !setupPending && !openingSettings
+                && !isChangingConfigurations() && !isFinishing()
+                && getSystemService(android.os.PowerManager.class).isInteractive()
+                && !getSystemService(android.app.KeyguardManager.class).isDeviceLocked()) {
+            finishAndRemoveTask();
+        }
+    }
     @Override protected void onDestroy() { loader.shutdownNow();super.onDestroy(); }
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() { back(); }
     private void back() {
-        if(page==Page.MAIN) finish();
+        if(page==Page.MAIN) {
+            if (isTaskRoot()) finishAndRemoveTask();
+            else finish();
+        }
+        else if(page==Page.DIAGNOSIS || page==Page.CONSENT || page==Page.OFFLINE) show(Page.ACCESS);
         else if(page==Page.DETAIL) show(Page.LOGS);
         else if(page==Page.TRIAL) show(Page.CONFIRM);
         else show(Page.MAIN);
@@ -134,14 +187,17 @@ public final class MainActivity extends Activity {
             case CONFIRM:confirmMenu();break;
             case TRIAL:trial();break;
             case ACCESS:access();break;
+            case DIAGNOSIS:diagnosis();break;
+            case CONSENT:consent();break;
+            case OFFLINE:confirmOffline();break;
             case LOGS:logs();break;
             case DETAIL:details();break;
         }
         setContentView(face.scroll);
         Face shown=face;
         if (page == Page.MAIN) shown.scroll.post(()->shown.scroll.scrollTo(0,mainY));
-        if(resumed && (page==Page.MAIN || page==Page.ACCESS))
-            shown.scroll.postDelayed(status,1200);
+        if(resumed && showsStatus())
+            shown.scroll.postDelayed(status,recovery.waiting()?200:1200);
     }
     private Face.Row toggle(int mark,int color,String title,String desc,String key) {
         Face.Row r=face.new Row(mark,color,title,desc,SWITCH,()->{});
@@ -252,14 +308,22 @@ public final class MainActivity extends Activity {
         boolean paused=options.paused();
         face.title(connected,paused,()->show(Page.ACCESS));
         if (!connected) {
-            if (Build.VERSION.SDK_INT >= 30 && PairSession.hasIdentity(this)) {
+            if (recovery.waiting()) {
+                face.note(recovery.summary()).setTextColor(AMBER);
+            } else if (recovery.canManual()) {
+                offlineButton();
+                if (Build.VERSION.SDK_INT >= 30) {
+                    if (PairSession.hasIdentity(this)) reconnectButton();
+                    else face.button("输入六位配对码",false,()->setup(PairActivity.PAIR));
+                }
+            } else if (Build.VERSION.SDK_INT >= 30 && PairSession.hasIdentity(this)) {
                 reconnectButton();
-                face.button("无障碍设置",false,()->show(Page.ACCESS));
             } else {
                 face.button("开启无障碍服务",true,()->show(Page.ACCESS));
                 if (Build.VERSION.SDK_INT >= 30)
                     face.button("输入六位配对码",false,()->setup(PairActivity.PAIR));
             }
+            face.new Row(SERVICE,AMBER,"无障碍设置",recovery.summary(),ARROW,()->show(Page.ACCESS));
         }
         else if(options.on(Options.PAUSE)) face.button("恢复手势",true,()->{
             options.toggle(Options.PAUSE);show(Page.MAIN);
@@ -310,17 +374,37 @@ public final class MainActivity extends Activity {
     }
 
     private void settings(String action) {
+        openingSettings = true;
         try {startActivity(new Intent(action));}
         catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+            openingSettings = false;
             android.widget.Toast.makeText(this,"此固件未开放此入口",android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 
     private void access(){
         face.header("无障碍服务",this::back);
+        if (notice != null) { face.note(notice).setTextColor(AMBER); notice=null; }
+        if (ServiceRecovery.PERSONAL) {
+            Face.Row auto = face.new Row(POWER,MINT,"打开时恢复",
+                    recovery.enabled()?"强停后打开时尝试":recovery.granted()?"仅在前台生效":"需电脑授权",SWITCH,()->{
+                if(recovery.enabled()){
+                    if (!recovery.optIn(false)) notice="保存失败，请重试";
+                    show(Page.ACCESS);
+                } else show(Page.CONSENT);
+            });
+            auto.select(recovery.enabled());
+            auto.setFilterTouchesWhenObscured(true);
+        }
+        face.new Row(HISTORY,BLUE,"断连诊断",recovery.summary(),ARROW,()->show(Page.DIAGNOSIS));
         boolean supported=Build.VERSION.SDK_INT>=30;
         boolean saved=supported && PairSession.hasIdentity(this);
         if (!connected) {
+            if (recovery.waiting()) {
+                face.note("正在等待系统连接，最多 8 秒。");
+                return;
+            }
+            if (recovery.canManual()) offlineButton();
             if (setupListed) face.note("已加入服务名单，等待系统连接。若一直未连接，请检查系统限制。");
             if (supported) {
                 if (saved) {
@@ -334,7 +418,7 @@ public final class MainActivity extends Activity {
                 face.button("打开开发者选项",false,()->settings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
             }
             face.button("打开系统设置",!supported,()->settings(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            face.note("没有 WLAN 时，若系统有无障碍菜单，可直接启用腕返。电脑授权需有可用的调试连接。");
+            face.note("没有 WLAN 时，也可尝试从系统的无障碍菜单启用腕返。");
             if (saved) {
                 face.note("若系统已移除 WristBack，请获取新的六位码。");
                 face.button("重新配对",false,()->setup(PairActivity.PAIR));
@@ -350,17 +434,74 @@ public final class MainActivity extends Activity {
         face.note("仅用前台应用包名判断是否暂停，不读取屏幕文字。动作在手表本地处理。");
         if(connected){
             setupListed=false;
-            face.note("临时停用请用「暂停手势」。关闭服务后需手动恢复。");
+            face.note(recovery.enabled()?"关闭服务也会关闭「打开时恢复」。写入权限需另行撤销。":"临时停用请用「暂停手势」。关闭服务后需手动恢复。");
             TextView disable=face.button("关闭无障碍服务",false,()->{});
             disable.setOnClickListener(v->{
                 disable.setText("再点一次确认关闭");
                 disable.setTextColor(AMBER);
                 disable.setOnClickListener(t->{
+                    if (recovery.enabled() && !recovery.optIn(false)) {
+                        notice="无法保存关闭状态，请重试";
+                        show(Page.ACCESS);
+                        return;
+                    }
                     if(WristService.current!=null) WristService.current.disableSelf();
                     mainY=0;show(Page.MAIN);
                 });
             });
         }
+    }
+
+    private void offlineButton() {
+        face.button("离线恢复无障碍",true,()->show(Page.OFFLINE)).setFilterTouchesWhenObscured(true);
+    }
+    private void confirmOffline(){
+        face.header("离线恢复",this::back);
+        face.note("仅启用腕返的无障碍服务，用于识别前台应用和执行返回。不连接无线调试。");
+        face.button("确认恢复腕返",true,()->{
+            recovery.manual();
+            show(Page.ACCESS);
+        }).setFilterTouchesWhenObscured(true);
+        face.button("取消",false,this::back);
+    }
+    private void consent(){
+        face.header("打开时恢复",this::back);
+        if (!recovery.granted()) {
+            face.note("写入安全设置未授权。仅在你信任的电脑上为个人版授权一次，详见安装指南。");
+            face.note("无需此权限也可使用免码恢复。");
+        } else if (WristService.current == null) {
+            face.note("请先启用腕返，连接后再开启此功能。");
+        } else {
+            face.note("强停后打开腕返时，允许自动恢复腕返的无障碍服务。暂停时不恢复。");
+            face.note("写入权限可改多项安全设置。关闭此开关不会撤权，需由电脑单独撤销。");
+            face.button("同意并开启",true,()->{
+                if (!recovery.optIn(true)) notice="未能开启，请检查服务与授权";
+                show(Page.ACCESS);
+            }).setFilterTouchesWhenObscured(true);
+        }
+        face.button("返回",false,this::back);
+    }
+    private void diagnosis(){
+        face.header("断连诊断",this::back);
+        face.note(recovery.summary()).setTextColor(connected?MINT:AMBER);
+        RecoveryFlow.State state = recovery.read();
+        String list = state == null || state.decision()==RecoveryPolicy.Decision.INVALID
+                ? "无法核实" : RecoveryPolicy.listed(state.raw()) ? "有腕返" : "没有腕返";
+        face.note("服务名单 · "+list+"\n实际连接 · "+(connected?"已连接":"未连接"));
+        if (connected) {
+            face.note(options.paused()?"手势处于暂停状态，请检查首页开关。":
+                    "腕返界面、锁屏和表盘内不识别手势。请在未排除的应用内试用。");
+        } else if (state != null && RecoveryPolicy.listed(state.raw())) {
+            face.note("已在名单，重复写入不能确保重连。请解锁并检查系统限制。");
+        }
+        if (ServiceRecovery.PERSONAL) {
+            face.note("安全设置写入 · "+(recovery.granted()?"已授权":"未授权")
+                    +"\n打开时恢复 · "+(recovery.enabled()?"已开启":"已关闭"));
+            face.note("上次离线恢复\n"+recovery.lastAttempt());
+        }
+        face.note("主进程上次退出\n"+recovery.previousExit());
+        face.note("退出记录仅供排查，不一定是本次断连的原因。");
+        face.button("重新检查",false,()->show(Page.DIAGNOSIS));
     }
 
     private void tune(){

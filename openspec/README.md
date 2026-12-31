@@ -2,7 +2,7 @@
 
 [使用说明](../README.md) · [现行规范](specs/) · [变更归档](changes/archive/) · [项目配置](config.yaml)
 
-**当前基线为 1.7，尚未公开发布。** 在这里可以查一项操作的预期结果、追溯它何时发生变化，以及找到对应的实现与验证方法。正在讨论或实施的变更保存在 `changes/<变更名>/`。归档后用 `specs/` 判断当前行为。
+**当前基线为 1.7，1.8 在[前台离线恢复](changes/add-foreground-offline-recovery/tasks.md)中验收，尚未公开发布。** 在这里可以查一项操作的预期结果、追溯它何时发生变化，以及找到对应的实现与验证方法。正在讨论或实施的变更保存在 `changes/<变更名>/`。归档后用 `specs/` 判断当前行为。
 
 ## 从使用场景找到规范
 
@@ -10,6 +10,7 @@
 | --- | --- | --- | --- |
 | 谁负责跨应用返回，为什么一次动作只跳一次 | [全局导航](specs/global-navigation/spec.md) | [WristService](../app/src/main/java/dev/round/wristback/WristService.java) | 服务声明、导航受理结果、实际页面反馈 |
 | 如何首次授权、免码恢复或忘记配对 | [圆屏设置](specs/watch-settings/spec.md)、[最小访问范围](specs/global-navigation/spec.md) | [PairActivity](../app/src/main/java/dev/round/wristback/PairActivity.java)、[ServiceActivation](../app/src/main/java/dev/round/wristback/ServiceActivation.java) | PairFlowTest、PairIdentityTest、PairingTest、PairingManifestTest，另需设备验证系统信任与绑定 |
+| 如何判断服务断连，何时可离线恢复 | [前台离线恢复](changes/add-foreground-offline-recovery/specs/watch-settings/spec.md) | [ServiceRecovery](../app/src/main/java/dev/round/wristback/ServiceRecovery.java)、[RecoveryFlow](../app/src/main/java/dev/round/wristback/RecoveryFlow.java) | RecoveryPolicyTest、RecoveryFlowTest、RecoveryManifestTest、StopEvidenceTest，另需真机清理、重启和覆盖升级 |
 | 在哪些应用和屏幕状态下暂停 | [前台与排除名单](specs/foreground-policy/spec.md) | [Policy](../app/src/main/java/dev/round/wristback/Policy.java)、[RecentApp](../app/src/main/java/dev/round/wristback/RecentApp.java) | PolicyTest、前台切换与熄屏观察 |
 | 一次翻腕或晃腕怎样算完整 | [动作识别](specs/gesture-recognition/spec.md) | [MotionDetector](../app/src/main/java/dev/round/wristback/MotionDetector.java)、[MotionInput](../app/src/main/java/dev/round/wristback/MotionInput.java) | MotionDetectorTest、SessionTest、实际佩戴片段 |
 | 如何改绑、暂停或停用服务 | [圆屏设置](specs/watch-settings/spec.md) | [MainActivity](../app/src/main/java/dev/round/wristback/MainActivity.java)、[Options](../app/src/main/java/dev/round/wristback/Options.java) | BindingTest、[界面示例](../preview/) |
