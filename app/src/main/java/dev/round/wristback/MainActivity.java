@@ -36,7 +36,7 @@ public final class MainActivity extends Activity {
     private Options options;
     private ServiceRecovery recovery;
     private String notice;
-    private boolean leavingTask, openingSettings;
+    private boolean leavingTask, openingSettings, taskFlagApplied;
     private final android.os.Handler recoveryHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable checkOpen = () -> {
@@ -78,6 +78,7 @@ public final class MainActivity extends Activity {
         leavingTask = openingSettings = false;
         resumed=true; WristService.ownWindow(true);
         recovery.resume();
+        taskFlagApplied = applyTaskVisibility(options.hideRecents());
         if (page == Page.CONSENT || page == Page.OFFLINE) show(Page.ACCESS);
         if (hasWindowFocus() && page == Page.MAIN) scheduleCheck();
         if (page == Page.TRIAL) beginPractice();
@@ -101,7 +102,8 @@ public final class MainActivity extends Activity {
     @Override public void dump(String prefix, java.io.FileDescriptor fd,
                                java.io.PrintWriter out, String[] args) {
         super.dump(prefix, fd, out, args);
-        if (recovery != null) out.println("WristBackRecovery " + recovery.report() + " screen=" + page);
+        if (recovery != null) out.println("WristBackRecovery " + recovery.report() + " screen=" + page
+                + " hidden=" + options.hideRecents() + " taskFlag=" + taskFlagApplied);
     }
     private final Runnable status=new Runnable(){
         @Override public void run(){
@@ -120,6 +122,29 @@ public final class MainActivity extends Activity {
         WristService.ownWindow(false);
         super.onPause();
     }
+    @SuppressWarnings("deprecation")
+    private boolean applyTaskVisibility(boolean hidden) {
+        if (!isTaskRoot()) return false;
+        try {
+            for (var task : getSystemService(android.app.ActivityManager.class).getAppTasks()) {
+                var info = task.getTaskInfo();
+                if (info == null || info.baseIntent == null) continue;
+                int taskId = Build.VERSION.SDK_INT >= 29 ? info.taskId : info.id;
+                if (taskId != getTaskId() || !getComponentName().equals(info.baseIntent.getComponent()))
+                    continue;
+                int flag = Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS;
+                if (((info.baseIntent.getFlags() & flag) != 0) != hidden) {
+                    task.setExcludeFromRecents(hidden);
+                    info = task.getTaskInfo();
+                }
+                return info != null && info.baseIntent != null &&
+                        ((info.baseIntent.getFlags() & flag) != 0) == hidden;
+            }
+        } catch (RuntimeException unavailable) {
+            // A task can disappear while Android is relaunching it. Retry on next resume.
+        }
+        return false;
+    }
     @Override protected void onUserLeaveHint() {
         super.onUserLeaveHint();
         leavingTask = true;
@@ -128,10 +153,10 @@ public final class MainActivity extends Activity {
         super.onStop();
         // Some watch launchers show tasks even with excludeFromRecents. Only close our
         // own UI on an explicit departure. Never tear down a settings or pairing flow.
-        if (leavingTask && isTaskRoot() && !setupPending && !openingSettings
-                && !isChangingConfigurations() && !isFinishing()
-                && getSystemService(android.os.PowerManager.class).isInteractive()
-                && !getSystemService(android.app.KeyguardManager.class).isDeviceLocked()) {
+        if (RecentsPolicy.removeOnLeave(options.hideRecents(), leavingTask, isTaskRoot(),
+                setupPending, openingSettings, isChangingConfigurations(), isFinishing(),
+                getSystemService(android.os.PowerManager.class).isInteractive(),
+                getSystemService(android.app.KeyguardManager.class).isDeviceLocked())) {
             finishAndRemoveTask();
         }
     }
@@ -140,8 +165,8 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() { back(); }
     private void back() {
         if(page==Page.MAIN) {
-            if (isTaskRoot()) finishAndRemoveTask();
-            else finish();
+            if (RecentsPolicy.removeOnBack(options.hideRecents(), isTaskRoot())) finishAndRemoveTask();
+            else if (!isTaskRoot() || !moveTaskToBack(false)) finish();
         }
         else if(page==Page.DIAGNOSIS || page==Page.CONSENT || page==Page.OFFLINE) show(Page.ACCESS);
         else if(page==Page.DETAIL) show(Page.LOGS);
@@ -340,6 +365,16 @@ public final class MainActivity extends Activity {
         face.new Row(HISTORY,AMBER,"动作日志",journal.enabled()?"本机记录 · 可反馈":"记录已关闭",ARROW,()->{logY=logPage=0;show(Page.LOGS);});
         face.new Row(TUNE,BLUE,"灵敏度",LEVELS[options.level()],ARROW,()->show(Page.TUNE));
         toggle(HAPTIC,WHITE,"振动反馈",null,Options.FEEDBACK);
+        boolean hidden = options.hideRecents();
+        Face.Row cards=face.new Row(CARDS,BLUE,"隐藏最近任务",
+                !taskFlagApplied ? "下次启动时重试" : hidden ? "保留应用列表图标" : "清理可能停用腕返",
+                SWITCH,()->{
+                    boolean next = !options.hideRecents();
+                    options.hideRecents(next);
+                    taskFlagApplied = applyTaskVisibility(next);
+                    show(Page.MAIN);
+                });
+        cards.select(hidden);
         toggle(POWER,AMBER,"暂停手势","保留当前设置",Options.PAUSE);
         face.new Row(SERVICE,WHITE,"无障碍服务",connected?"已连接":"未连接",ARROW,()->show(Page.ACCESS));
         face.note("腕返  "+BuildConfig.VERSION_NAME+"   ·   仅亮屏识别");
